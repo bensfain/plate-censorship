@@ -2,7 +2,7 @@
 (() => {
   "use strict";
 
-  /* ---------- Konfigurasi ---------- */
+
   const CONFIG = {
     modelUrl: "model/best.onnx",
     // Urutan harus sama dengan data.yaml saat training (0 = face, 1 = plate)
@@ -26,7 +26,7 @@
   let modelReady = null; // Promise
 
   let original = null;   // canvas gambar asli
-  let detections = [];   // hasil inferensi (sudah NMS), skala gambar asli
+  let detections = [];   // hasil inferensi
   let inferMs = 0;
   let currentFile = null;
   let jobId = 0;
@@ -46,7 +46,7 @@
     if (pct != null) bar.value = pct;
   }
 
-  /* ---------- Muat model ---------- */
+
   async function fetchWithProgress(url, onProgress) {
     const res = await fetch(url);
     if (!res.ok) {
@@ -75,7 +75,7 @@
   }
 
   function readInputSize() {
-    // Ukuran input biasanya [1, 3, 640, 640]. API metadata berbeda antar versi, jadi dicoba beberapa bentuk.
+    
     try {
       const meta = session.inputMetadata;
       const first = Array.isArray(meta) ? meta[0] : meta && meta[inputName];
@@ -83,7 +83,7 @@
       const h = Number(shape[2]);
       const w = Number(shape[3]);
       if (h > 0 && w > 0 && h === w) return h;
-    } catch (_) { /* pakai default */ }
+    } catch (_) { }
     return CONFIG.defaultInputSize;
   }
 
@@ -95,8 +95,8 @@
     const bytes = await fetchWithProgress(CONFIG.modelUrl, (p) => setModelStatus("Mengunduh model…", p));
     setModelStatus("Menyiapkan model…", null);
 
-    ort.env.wasm.wasmPaths = new URL("vendor/", document.baseURI).href; // harus URL absolut
-    ort.env.wasm.numThreads = 1; // 1 thread: tidak butuh header khusus (cross-origin isolation)
+    ort.env.wasm.wasmPaths = new URL("vendor/", document.baseURI).href; 
+    ort.env.wasm.numThreads = 1; 
     session = await ort.InferenceSession.create(bytes, {
       executionProviders: ["wasm"],
       graphOptimizationLevel: "all",
@@ -164,7 +164,7 @@
     return { tensor: new ort.Tensor("float32", data, [1, 3, size, size]), scale, padX, padY };
   }
 
-  /* ---------- Postprocess (YOLOv8) ---------- */
+  
   function iou(a, b) {
     const x1 = Math.max(a[0], b[0]), y1 = Math.max(a[1], b[1]);
     const x2 = Math.min(a[2], b[2]), y2 = Math.min(a[3], b[3]);
@@ -183,7 +183,7 @@
   }
 
   function postprocess(output, prep, imgW, imgH) {
-    const dims = output.dims; // YOLOv8: [1, 4+nc, N]
+    const dims = output.dims; 
     const nc = CONFIG.classNames.length;
     let channels, count, at;
     if (dims.length === 3 && dims[1] === 4 + nc) {
@@ -223,7 +223,7 @@
     }));
   }
 
-  /* ---------- Blur ---------- */
+
   function boxSizesForGauss(sigma, n) {
     const ideal = Math.sqrt((12 * sigma * sigma) / n + 1);
     let wl = Math.floor(ideal);
@@ -233,7 +233,6 @@
     return Array.from({ length: n }, (_, i) => (i < m ? wl : wu));
   }
 
-  // Satu lintasan box blur (tepi di-clamp), horizontal atau vertikal, untuk kanal RGB
   function boxPass(src, dst, w, h, r, horizontal) {
     const len = horizontal ? w : h;
     const lines = horizontal ? h : w;
@@ -264,7 +263,7 @@
     const w = x2 - x1, h = y2 - y1;
     if (w < 2 || h < 2) return;
 
-    // Ukuran kernel proporsional dengan objek (sama seperti versi Python), sigma seperti OpenCV
+   
     const k = Math.max(3, Math.floor((Math.max(w, h) * strength) / 100));
     const sigma = 0.3 * ((k - 1) * 0.5 - 1) + 0.8;
     const img = ctx.getImageData(x1, y1, w, h);
@@ -320,7 +319,6 @@
     requestAnimationFrame(() => { rafPending = false; render(); });
   }
 
-  /* ---------- Alur utama ---------- */
   async function handleFile(file) {
     showError("");
     if (!file.type.startsWith("image/")) {
