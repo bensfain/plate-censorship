@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sensor Wajah dan Plat Nomor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --mist: #eaeff4;
+    --panel: #ffffff;
+    --ink: #18222e;
+    --muted: #5b6878;
+    --line: #cbd5e0;
+    --accent: #3b5bdb;
+    --accent-ink: #ffffff;
+    --danger: #b42318;
+    --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+    --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--mist);
+    color: var(--ink);
+    font: 400 1rem/1.55 var(--body);
+  }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 48px 20px 64px; }
+
+  header { max-width: 60ch; margin-bottom: 32px; }
+  h1 {
+    margin: 0 0 12px;
+    font: 700 clamp(2rem, 5vw, 3rem)/1.05 var(--display);
+    letter-spacing: -0.02em;
+  }
+  header p { margin: 0; color: var(--muted); }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+  }
+
+  /* Upload */
+  .drop {
+    display: grid;
+    place-items: center;
+    gap: 6px;
+    min-height: 220px;
+    padding: 32px 20px;
+    text-align: center;
+    border: 2px dashed var(--line);
+    border-radius: 14px;
+    background: var(--panel);
+    cursor: pointer;
+    transition: border-color .15s, background-color .15s;
+  }
+  .drop:hover, .drop.over { border-color: var(--accent); background: #f4f6ff; }
+  .drop:focus-within { outline: 3px solid var(--accent); outline-offset: 3px; }
+  .drop.compact { min-height: 96px; padding: 20px; }
+  .drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  .drop strong { font: 700 1.25rem/1.2 var(--display); }
+  .drop span { color: var(--muted); font-size: .9rem; }
+
+  /* Controls */
+  .controls {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 20px 28px;
+    margin-top: 16px;
+    padding: 20px;
+  }
+  .field label, .field legend { display: block; margin-bottom: 6px; font-weight: 500; font-size: .9rem; }
+  .field output { color: var(--muted); font-variant-numeric: tabular-nums; margin-left: 6px; font-weight: 400; }
+  fieldset.field { border: 0; margin: 0; padding: 0; min-width: 0; }
+  .checks { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+  .checks label { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-weight: 400; cursor: pointer; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); }
+
+  /* Result */
+  .result { margin-top: 24px; padding: 20px; }
+  .result[hidden], .notice[hidden], .stage .busy[hidden] { display: none; }
+  .stats { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .chip {
+    padding: 4px 12px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--mist);
+    font-size: .875rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .chip b { font-weight: 500; }
+
+  .stage {
+    position: relative;
+    overflow: hidden;
+    border-radius: 10px;
+    background: #dfe5ec;
+    user-select: none;
+    touch-action: pan-y;
+  }
+  .stage img, .stage canvas { display: block; width: 100%; height: auto; }
+  .stage .after {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    clip-path: inset(0 0 0 var(--pos, 50%));
+  }
+  .divider {
+    position: absolute; top: 0; bottom: 0;
+    left: var(--pos, 50%);
+    width: 2px;
+    margin-left: -1px;
+    background: #fff;
+    box-shadow: 0 0 0 1px rgba(24, 34, 46, .25);
+    pointer-events: none;
+  }
+  .divider::after {
+    content: "";
+    position: absolute; top: 50%; left: 50%;
+    width: 36px; height: 36px;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='%2318222e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 5 2 10l5 5M13 5l5 5-5 5'/%3E%3C/svg%3E") center / 20px no-repeat;
+    box-shadow: 0 0 0 1px rgba(24, 34, 46, .25), 0 2px 6px rgba(24, 34, 46, .2);
+  }
+  .stage:focus-within .divider::after { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .stage input[type=range] {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    margin: 0; opacity: 0; cursor: ew-resize;
+  }
+  .tag {
+    position: absolute; top: 12px;
+    padding: 2px 10px;
+    border-radius: 6px;
+    background: rgba(24, 34, 46, .78);
+    color: #fff;
+    font-size: .8rem;
+    pointer-events: none;
+  }
+  .tag.l { left: 12px; }
+  .tag.r { right: 12px; }
+  .busy {
+    position: absolute; inset: 0;
+    display: grid; place-items: center;
+    background: rgba(234, 239, 244, .78);
+    font-weight: 500;
+  }
+  .spin {
+    width: 22px; height: 22px; margin-right: 10px;
+    border: 3px solid var(--line); border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin .8s linear infinite;
+  }
+  .busy > div { display: flex; align-items: center; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+  .btn {
+    display: inline-block;
+    padding: 10px 18px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--panel);
+    color: var(--ink);
+    font: 500 .95rem var(--body);
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .btn:hover { border-color: var(--ink); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .btn.primary:hover { background: #2f4ac0; }
+  .btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  .notice {
+    margin-top: 16px;
+    padding: 12px 16px;
+    border: 1px solid #f0b8b3;
+    border-radius: 10px;
+    background: #fff4f2;
+    color: var(--danger);
+  }
+  .notice.warn { border-color: #e6cf8a; background: #fff9e6; color: #6b5200; }
+
+  footer { margin-top: 28px; color: var(--muted); font-size: .85rem; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .drop { transition: none; }
+    .spin { animation-duration: 2.4s; }
+  }
+
+  .modelstatus { margin-bottom: 16px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); font-size: .9rem; }
+  .modelstatus[hidden] { display: none; }
+  .modelstatus progress { display: block; width: 100%; height: 8px; margin-top: 8px; accent-color: var(--accent); }
+  .modelstatus progress[hidden] { display: none; }
+  button.btn { font-family: var(--body); }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <h1>Sensor wajah dan plat nomor</h1>
+    <p>Pilih foto, lalu model YOLO akan mendeteksi wajah dan plat nomor dan memburamkannya secara otomatis. Semua proses berjalan di browser Anda.</p>
+  </header>
+
+  <div id="modelStatus" class="modelstatus" role="status">
+    <span id="modelStatusText">Memuat model…</span>
+    <progress id="modelBar" max="1" value="0" hidden></progress>
+  </div>
+
+  <label class="drop" id="drop">
+    <input type="file" id="file" accept="image/jpeg,image/png,image/webp">
+    <strong id="dropTitle">Pilih gambar atau seret ke sini</strong>
+    <span>JPG, PNG, atau WEBP</span>
+  </label>
+
+  <section class="panel controls" aria-label="Pengaturan sensor">
+    <div class="field">
+      <label for="conf">Ambang keyakinan deteksi <output id="confOut">25%</output></label>
+      <input type="range" id="conf" min="5" max="90" step="5" value="25">
+    </div>
+    <div class="field">
+      <label for="strength">Kekuatan blur <output id="strengthOut">60</output></label>
+      <input type="range" id="strength" min="10" max="100" step="5" value="60">
+    </div>
+    <fieldset class="field">
+      <legend>Objek yang disensor</legend>
+      <div class="checks" id="classes"></div>
+    </fieldset>
+  </section>
+
+  <div id="error" class="notice" role="alert" hidden></div>
+
+  <section class="panel result" id="result" aria-live="polite" hidden>
+    <div class="stats" id="stats"></div>
+    <div class="stage" id="stage" style="--pos:50%">
+      <canvas id="before" role="img" aria-label="Gambar asli"></canvas>
+      <canvas id="after" class="after" role="img" aria-label="Gambar hasil sensor"></canvas>
+      <span class="tag l">Asli</span>
+      <span class="tag r">Tersensor</span>
+      <div class="divider"></div>
+      <input type="range" id="slider" min="0" max="100" value="50" aria-label="Geser untuk membandingkan gambar asli dan tersensor">
+      <div class="busy" id="busy" hidden><div><span class="spin"></span><span id="busyText">Memproses…</span></div></div>
+    </div>
+    <div class="actions">
+      <button class="btn primary" type="button" id="download">Unduh hasil</button>
+      <button class="btn" type="button" id="reset">Pilih gambar lain</button>
+    </div>
+  </section>
+
+  <footer>Gambar diproses di perangkat Anda dan tidak pernah diunggah ke server.</footer>
+</main>
+
+<script src="vendor/ort.wasm.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
